@@ -548,9 +548,14 @@ function fmtTs(ts){var d=new Date(ts);return String(d.getDate()).padStart(2,'0')
 function renderLast(){var el=$('last');if(!sb){el.textContent='Sem conexão com o banco.';return}if(!L.length){el.textContent='Nenhum registro ainda.';return}var r=L.reduce(function(a,b){return b[6]>a[6]?b:a});el.textContent='Última alteração: '+r[4]+', '+fmtTs(r[6])}
 var firstLoad=true;
 function renderAll(){renderPedidos();renderMan();renderAtual();renderEst();renderMov();renderLast();if(firstLoad){firstLoad=false;resetRows()}else{refreshSelects()}}
+// O Supabase devolve no máximo ~1000 linhas por consulta (mesmo com .limit maior): busca em páginas até acabar
+function fetchRegistros(){var all=[];function page(from){return sb.from('registros').select('id,data,tipo,produto,quantidade,quem,observacao,criado_em,unidade').order('criado_em',{ascending:true}).order('id',{ascending:true}).range(from,from+999).then(function(res){
+  if(res.error)return res; if(!res.data||!res.data.length)return {data:all,error:null};
+  all=all.concat(res.data); if(all.length>=200000)return {data:all,error:null}; return page(from+res.data.length)})}
+ return page(0)}
 function load(){ if(!sb){renderAll();return Promise.resolve()}
  return Promise.all([
-  sb.from('registros').select('id,data,tipo,produto,quantidade,quem,observacao,criado_em,unidade').order('criado_em',{ascending:true}).limit(20000),
+  fetchRegistros(),
   sb.from('produtos').select('nome_norm,nome,unidade,minimo,fornecedor,por_caixa,sabor,pedido_em,pedido_por,pote_g'),
   sb.from('compras_manuais').select('id,produto,unidade,quantidade,quem,criado_em').order('criado_em',{ascending:true}),
   sb.from('receitas').select('id,nome,itens,scoop_g,scoops,latas,atualizado_em').order('nome',{ascending:true}),
